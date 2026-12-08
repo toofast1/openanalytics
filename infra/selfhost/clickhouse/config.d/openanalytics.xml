@@ -20,4 +20,50 @@
     <level>information</level>
     <console>1</console>
   </logger>
+
+  <!--
+    ClickHouse's own system log tables. Upstream keeps them forever, and the
+    per-second ones (metric_log, asynchronous_metric_log, trace_log) end up
+    larger than the analytics data and cost CPU to flush and merge: a small
+    self-hosted box measured 8.65 GB on disk and a third of a core at idle.
+
+    Kept, for a week: what a person reads when something goes wrong (queries,
+    merges, errors, crashes). Turned off: the profiling and metric tables
+    nobody here reads. Turn one back on by deleting its line.
+
+    A changed TTL makes ClickHouse rename the old table to `<name>_0` (then
+    `_1`...) on the next start and create a new one, and a removed log keeps
+    its old table. Neither is deleted for you. Once after deploying this:
+      SELECT database, table, formatReadableSize(sum(bytes_on_disk))
+      FROM system.parts WHERE database = 'system' AND active
+      GROUP BY database, table ORDER BY sum(bytes_on_disk) DESC;
+    then DROP TABLE system.<table> SYNC for each `_0` table and each log
+    turned off below.
+  -->
+  <query_log>
+    <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+  </query_log>
+  <part_log>
+    <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+  </part_log>
+  <error_log>
+    <ttl>event_date + INTERVAL 30 DAY DELETE</ttl>
+  </error_log>
+  <crash_log>
+    <ttl>event_date + INTERVAL 30 DAY DELETE</ttl>
+  </crash_log>
+
+  <metric_log remove="1"/>
+  <asynchronous_metric_log remove="1"/>
+  <query_metric_log remove="1"/>
+  <latency_log remove="1"/>
+  <trace_log remove="1"/>
+  <text_log remove="1"/>
+  <query_thread_log remove="1"/>
+  <query_views_log remove="1"/>
+  <processors_profile_log remove="1"/>
+  <asynchronous_insert_log remove="1"/>
+  <opentelemetry_span_log remove="1"/>
+  <session_log remove="1"/>
+  <blob_storage_log remove="1"/>
 </clickhouse>
